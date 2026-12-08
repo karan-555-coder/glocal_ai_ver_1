@@ -363,7 +363,16 @@ export function createTheme() {
     });
   }
 
+  // Artwork whose colours carry meaning (country flags, anything marked data-gx-keep) is set
+  // aside before the rewrite and put back untouched afterwards.
+  const KEEP_RE = /<svg\b[^>]*(?:class="[^"]*flag[^"]*"|data-gx-keep)[^>]*>[\s\S]*?<\/svg>/gi;
   function html(text) {
+    const kept = [];
+    text = text.replace(KEEP_RE, m => `\u0002gxkeep${kept.push(m) - 1}\u0002`);
+    return htmlRewrite(text).replace(/\u0002gxkeep(\d+)\u0002/g, (m, i) => kept[+i]);
+  }
+
+  function htmlRewrite(text) {
     return text.replace(LOGO_RE, LOGO_TO)
       .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, a, body, c) => a + css(body) + c)
       .replace(/(<script\b(?![^>]*\bsrc=)(?![^>]*type="application\/(?:ld\+)?json")[^>]*>)([\s\S]*?)(<\/script>)/gi, (_, a, body, c) => a + js(body) + c)
