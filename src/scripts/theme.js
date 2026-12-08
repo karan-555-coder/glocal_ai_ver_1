@@ -15,7 +15,7 @@
       btns[i].setAttribute('title', night ? 'Day mode' : 'Night mode');
     }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', night ? '#0c1215' : '#12070f');
+    if (meta) meta.setAttribute('content', night ? '#0a0910' : '#f4ede0');
   }
   var timer;
   function apply(mode, animate) {
@@ -55,25 +55,27 @@
 
 // Glocal AI theme: legibility pass for accent text. The same accent colour can land on a light or
 // a dark surface and the build cannot know which, so here we look at the real background: blush
-// pink on a light surface deepens to Glocal magenta, magenta on a dark surface lifts to blush.
+// accents (pale coral by day, lilac at night) on a light surface deepen; deep coral on a dark
+// (navy) surface lifts to light coral.
 // Runs again after every Day / Night switch, since surfaces change lightness between modes.
 (function () {
-  var DEEP = '#b01d86', LIFT = '#f59ad3';
+  var LIFT = '#ff8a7a';
+  function deep() { return document.documentElement.getAttribute('data-theme') === 'night' ? '#4b32b8' : '#c8321f'; }
   function rgb(s) { var m = s && s.match(/[\d.]+/g); return m ? m.map(Number) : null; }
   function lum(c) {
     var a = [c[0], c[1], c[2]].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
     return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
   }
-  // Blush accents have a high red channel well above green; the slate/white text greys keep red
-  // at or below green and blue, so they are never touched.
+  // Light accents (pale coral, lilac): bright and clearly tinted; the navy / lilac-white text
+  // greys are only faintly tinted, so they are never touched.
   function isGold(c) {
-    var r = c[0], g = c[1], b = c[2];
-    return r > 235 && r - g > 40 && b > 140 && b > g;
+    var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]);
+    return mx > 190 && mx - mn > 45 && (mx + mn) / 2 > 150;
   }
-  // Glocal magenta / crimson text: strong red, very low green, blue in between.
+  // Deep coral text: strong red, low green and blue.
   function isMagenta(c) {
     var r = c[0], g = c[1], b = c[2];
-    return r > 140 && r < 236 && g < 70 && b > 40 && b < 130;
+    return r > 140 && r < 236 && g < 80 && b < 70;
   }
   function bgOf(el) {
     // Only trust a surface painted by the element itself or a close container. Sections often
@@ -110,8 +112,8 @@
       if (!bg) continue;
       // Slate ink that ended up on a solid magenta / crimson / slate-teal surface (its light text
       // was set by a descendant rule the build could not pair with the surface): back to white.
-      if (ink) { if (Math.max(bg[0], bg[1], bg[2]) - Math.min(bg[0], bg[1], bg[2]) > 50 && lum(bg) < 0.2) { el.style.setProperty('color', '#fff', 'important'); el.dataset.lxGold = '1'; } continue; }
-      if (gold && lum(bg) > 0.6) { el.style.setProperty('color', DEEP, 'important'); el.dataset.lxGold = '1'; }
+      if (ink) { if (Math.max(bg[0], bg[1], bg[2]) - Math.min(bg[0], bg[1], bg[2]) > 35 && lum(bg) < 0.2) { el.style.setProperty('color', '#fff', 'important'); el.dataset.lxGold = '1'; } continue; }
+      if (gold && lum(bg) > 0.6) { el.style.setProperty('color', deep(), 'important'); el.dataset.lxGold = '1'; }
       else if (mag && lum(bg) < 0.06 && !isMagenta(bg)) { el.style.setProperty('color', LIFT, 'important'); el.dataset.lxGold = '1'; }
     }
   }
@@ -139,7 +141,7 @@
 
 // Glocal AI particle infinity (home page): the infinity artwork rebuilt as a live 3D particle
 // ribbon, keeping its shape. Particles stream along the figure-eight (dusty and scattered on the
-// left loop, tight on the right, like the original artwork) in Glocal amber, crimson and magenta,
+// left loop, tight on the right, like the original artwork) in navy and coral by day, lilac and lava at night,
 // with glowing nodes riding the loop. The ribbon sways gently in 3D but always faces forward, so it
 // reads as an infinity. The pointer scatters nearby particles (they spring back), dragging tilts it
 // (it eases back), a click sends out a pulse, and small controls zoom, reset and switch between
@@ -214,10 +216,10 @@
     }
     var nodes = [{ t: 0.3, sp: 0.0065 }, { t: 2.4, sp: 0.0058 }, { t: 4.4, sp: 0.007 }];
 
-    // ---- palettes: left loop amber -> crimson at the crossing -> magenta / blush on the right
+    // ---- palettes: Day navy -> coral at the crossing -> peach; Night lilac -> lava -> amber
     var PAL = {
-      day: { ramp: [[232, 112, 44], [167, 15, 65], [217, 27, 92]], node: '#d62a9d', halo: 'rgba(214, 42, 157,', halA: 0.28, alpha: 0.85, comp: 'source-over' },
-      night: { ramp: [[255, 150, 80], [255, 79, 134], [255, 143, 171]], node: '#ff4f86', halo: 'rgba(111,217,236,', halA: 0.55, alpha: 0.9, comp: 'lighter' }
+      day: { ramp: [[20, 33, 61], [255, 107, 91], [255, 160, 122]], node: '#ff6b5b', halo: 'rgba(255, 107, 91,', halA: 0.3, alpha: 0.85, comp: 'source-over' },
+      night: { ramp: [[201, 182, 255], [255, 91, 31], [255, 150, 70]], node: '#ff5b1f', halo: 'rgba(201, 182, 255,', halA: 0.5, alpha: 0.9, comp: 'lighter' }
     };
     function ramp(p, t) {
       var a, b, u;
@@ -259,8 +261,8 @@
       ctx.globalCompositeOperation = P.comp;
       // soft glow at the crossing
       var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(S * 0.9, Math.min(W, H) / 2));
-      g.addColorStop(0, night ? 'rgba(214, 42, 157,0.14)' : 'rgba(214, 42, 157,0.06)');
-      g.addColorStop(1, 'rgba(214, 42, 157,0)');
+      g.addColorStop(0, night ? 'rgba(255, 91, 31,0.14)' : 'rgba(255, 107, 91,0.07)');
+      g.addColorStop(1, night ? 'rgba(255, 91, 31,0)' : 'rgba(255, 107, 91,0)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
       // One pass: position every particle, then draw them batched by colour and brightness
@@ -806,4 +808,45 @@
     }, 220);
   });
   deck.querySelector('.gx-deck-cards').addEventListener('pointerleave', function () { if (intentTimer) { clearTimeout(intentTimer); intentTimer = 0; } });
+})();
+
+// v3 "Night Shift" display headings: at night, large headings that would otherwise be plain
+// lilac-white take Soft Lilac (#C9B6FF), the way the palette sets big type; accent words inside
+// them keep their lava orange. Headings on a light surface, or already coloured, are left alone.
+// By day (Tidewell) headings stay navy. Re-runs after every Day / Night switch.
+(function () {
+  var LILAC = '#c9b6ff', SEL = 'h1, h2, .elementor-heading-title';
+  function rgb(s) { var m = s && s.match(/[\d.]+/g); return m ? m.map(Number) : null; }
+  function plainLight(c) {
+    var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]);
+    return mn > 200 && mx - mn < 30;                       // near-white, barely tinted
+  }
+  function onDark(el) {
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      var s = getComputedStyle(n), c = rgb(s.backgroundColor);
+      if (s.backgroundImage.indexOf('url(') > -1) return true;   // over a photo / video still
+      if (c && (c.length < 4 || c[3] > 0.5)) return (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114) < 70;
+    }
+    return true;
+  }
+  function apply() {
+    var night = document.documentElement.getAttribute('data-theme') === 'night';
+    var done = document.querySelectorAll('[data-gx-lilac]');
+    for (var i = 0; i < done.length; i++) { done[i].style.removeProperty('color'); delete done[i].dataset.gxLilac; }
+    if (!night) return;
+    var els = document.querySelectorAll(SEL);
+    for (var j = 0; j < els.length; j++) {
+      var el = els[j], cs = getComputedStyle(el);
+      if (parseFloat(cs.fontSize) < 34 || cs.webkitTextFillColor === 'rgba(0, 0, 0, 0)') continue;
+      var c = rgb(cs.color);
+      if (!c || !plainLight(c) || !onDark(el)) continue;
+      el.style.setProperty('color', LILAC, 'important');
+      el.dataset.gxLilac = '1';
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
+  window.addEventListener('load', apply);
+  var t;
+  document.addEventListener('gx:themechange', function () { clearTimeout(t); t = setTimeout(apply, 700); });
+  window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(apply, 300); });
 })();

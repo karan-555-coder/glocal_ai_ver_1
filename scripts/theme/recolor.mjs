@@ -7,22 +7,22 @@
 // mode; when the two differ the colour is replaced by a custom property (var(--gxN)) whose Day and
 // Night values live in /styles/glocal-palette.css, switched by <html data-theme="day|night">.
 //
-// v2 "Aurora" palette: orchid magenta #D62A9D, deep plum #5A2A63, plum-black #12070F,
-// rose pink #F59AD3 / #FBD0EA, soft pink-white text.
+// v3 palette: two moods, one bold accent each.
 //
-//   Day    every neutral surface -> white / soft cool off-white (the darker the original, the
-//          more it reads as a tinted panel), every neutral text -> slate ink, scrims -> white
-//          veils; buttons -> Glocal magenta, tinted panels -> blush / pale slate,
-//          accent text -> magenta (blush pink where it lands on a dark surface, theme.js)
-//   Night  light surfaces -> raised plum glass, dark surfaces -> deep plum-black,
-//          buttons -> Glocal magenta, pale tints -> dark rose; dark text -> soft white,
-//          accent text -> blush pink
+//   Day "Tidewell"      Cream #F4EDE0 surfaces, Navy #14213D ink and secondary bands,
+//                       Coral #FF6B5B buttons (navy text on them), deep coral accent text,
+//                       sand for pale tints.
+//   Night "Night Shift" Ink Black #0A0910 grounds with raised violet-black panels,
+//                       Lava Orange #FF5B1F buttons (ink text on them), lava accent text,
+//                       Soft Lilac #C9B6FF highlights, borders and display headings.
 //
 // Only colour values change; no selector, property or layout value is touched.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const INK = '#ffffff';          // text placed on solid magenta surfaces
+// Text placed on a solid surface the remap created: 'a' = the bold accent (coral / lava), which
+// takes dark ink; 'd' = a deep navy / violet band, which takes white.
+const INK = { a: 'var(--gx-on-accent, #14213d)', d: '#ffffff' };
 const SKIP = /(^|[\\/])(theme\.css|theme\.js|glocal-palette\.css)$/;
 
 // ---------------------------------------------------------------- colour maths
@@ -68,19 +68,20 @@ function format([r, g, b], a, asHex) {
 const isRed = ({ h, s, c }) => c > 0.25 && s > 0.45 && (h < 12 || h > 340);   // errors keep their red
 const isAccent = ({ c, l }) => c >= 0.12 && l > 0.18;
 
-// Hue / saturation families (lightness is derived from each original colour)
-// v2 "Aurora" palette: deep plum-black grounds, orchid magenta accents, rose-pink highlights.
+// Hue families (lightness is derived from each original colour)
 const H = {
-  slate: 292,      // #5a2a63 deep plum-violet (secondary surfaces)
-  ink: 318,        // plum ink / plum-black greys
-  magenta: 322,    // #D62A9D orchid magenta
-  pink: 326,       // #F59AD3 rose pink
-  blush: 322,      // warm pink-white
+  cream: 39,       // #F4EDE0 day surfaces / sand tints
+  navy: 221,       // #14213D day ink and bands
+  coral: 6,        // #FF6B5B day accent
+  ink: 250,        // #0A0910 night grounds
+  violet: 258,     // raised night bands
+  lilac: 256,      // #C9B6FF night highlights
+  lava: 16,        // #FF5B1F night accent
 };
 
 /**
- * Map one colour for a role in one mode. Returns { value, lime } where lime = a solid magenta
- * surface (the flag keeps its historical name) whose text must switch to INK.
+ * Map one colour for a role in one mode. Returns { value, lime } where lime marks a solid surface
+ * the remap created ('a' accent, 'd' deep band) whose text must switch to the matching INK.
  */
 function mapMode(p, hsl, role, mode) {
   return mode === 'night' ? mapNight(p, hsl, role) : mapDay(p, hsl, role);
@@ -91,112 +92,111 @@ const tools = p => ({
   R: v => ({ value: v, lime: false }),
 });
 
-// Day: an all-light Glocal page. Neutral surfaces become white / cool off-white, keeping the
-// original elevation order (raised panels lighter than the page), neutral text becomes slate ink
-// (muted greys stay lighter), and translucent scrims swap polarity so text over photos and video
-// keeps its contrast.
+// Day "Tidewell": an all-light cream page. Neutral surfaces become cream, keeping the original
+// elevation order (raised panels lighter than the page), neutral text becomes navy ink, and
+// translucent scrims swap polarity so text over photos and video keeps its contrast.
 function mapDay(p, hsl, role) {
   const { l } = hsl;
   const { out, R } = tools(p);
   const accent = isAccent(hsl);
-  const magenta = (L = 0.46) => out(H.magenta, 0.78, L);
+  const solid = p.a >= 0.85;
 
   if (role === 'shadow') {
-    if (accent) return R(out(H.magenta, 0.8, 0.52, p.a * 0.3, false));
-    return R(out(H.slate, 0.4, 0.18, p.a * 0.42, false));
+    if (accent) return R(out(H.coral, 1, 0.62, p.a * 0.32, false));
+    return R(out(H.navy, 0.5, 0.16, p.a * 0.38, false));
   }
 
   if (!accent && p.a < 0.9 && role !== 'text' && role !== 'var') {
     if (role === 'bg' || role === 'grad') {
-      if (l < 0.5) return R(out(H.ink, 0.2, 0.985, p.a, false));                  // dark scrim -> white veil
-      if (p.a >= 0.5) return R(out(H.ink, 0.2, 0.985, p.a, false));              // light panel stays light
-      return R(out(H.slate, 0.35, 0.22, Math.min(1, p.a * 0.75), false));        // faint highlight -> faint slate tint
+      if (l < 0.5) return R(out(H.cream, 0.55, 0.965, p.a, false));              // dark scrim -> cream veil
+      if (p.a >= 0.5) return R(out(H.cream, 0.55, 0.965, p.a, false));          // light panel stays light
+      return R(out(H.navy, 0.45, 0.2, Math.min(1, p.a * 0.75), false));         // faint highlight -> faint navy tint
     }
-    if (role === 'border' && l >= 0.5) return R(out(H.slate, 0.3, 0.2, Math.min(1, p.a * 1.3), false));
+    if (role === 'border' && l >= 0.5) return R(out(H.navy, 0.45, 0.2, Math.min(1, p.a * 1.3), false));
     return R(p.orig);
   }
 
   switch (role) {
     case 'grad': {
       if (!accent) return mapDay(p, hsl, 'bg');
-      if (l > 0.8) return R(out(H.blush, 0.8, 0.955));
-      if (l < 0.4) return R(out(H.slate, 0.35, 0.95 - l * 0.12));
-      const a = p.a >= 0.85 ? p.a : p.a * 0.3;
-      return R(out(H.magenta, 0.78, 0.52, a, false));
+      if (l > 0.8) return R(out(H.cream, 0.62, 0.86));                             // sand
+      if (l < 0.4) return R(out(H.cream, 0.4, 0.95 - l * 0.12));
+      const a = solid ? p.a : p.a * 0.32;
+      return R(out(H.coral, 1, 0.68, a, false));
     }
     case 'bg': {
-      if (accent && l > 0.8) return R(out(H.blush, 0.8, 0.955));
-      if (accent && l < 0.25) return R(out(H.slate, 0.3, 0.955 - l * 0.2));
-      if (accent && l < 0.42) return { value: out(H.slate, 0.37, 0.3), lime: p.a >= 0.85 };   // #305868
-      if (accent) return { value: magenta(0.47 + (l - 0.5) * 0.08), lime: p.a >= 0.85 };
-      if (l < 0.5) return R(out(H.ink, 0.2, 0.945 + Math.min(l, 0.2) * 0.27));
-      return R(out(H.ink, 0.15, 0.975 + (l - 0.5) * 0.04));
+      if (accent && l > 0.8) return R(out(H.cream, 0.62, 0.875));                  // pale tint -> sand
+      if (accent && l < 0.25) return R(out(H.cream, 0.4, 0.95 - l * 0.2));
+      if (accent && l < 0.42) return { value: out(H.navy, 0.51, 0.16 + (l - 0.25) * 0.4), lime: solid && 'd' };
+      if (accent) return { value: out(H.coral, 1, 0.68 + (l - 0.5) * 0.06), lime: solid && 'a' };
+      if (l < 0.5) return R(out(H.cream, 0.46, 0.905 + Math.min(l, 0.2) * 0.3));
+      return R(out(H.cream, 0.55, 0.958 + (l - 0.5) * 0.06));
     }
     case 'border': {
-      if (accent) return R(out(H.magenta, 0.72, clamp(0.58 + (l - 0.45) * 0.2, 0.52, 0.68)));
-      if (l < 0.5) return R(out(H.ink, 0.15, 0.87 - l * 0.15));
-      return R(out(H.ink, 0.12, 0.86 + (l - 0.86) * 0.5));
+      if (accent) return R(out(H.coral, 0.95, clamp(0.64 + (l - 0.45) * 0.2, 0.58, 0.74)));
+      if (l < 0.5) return R(out(H.cream, 0.25, 0.8 - l * 0.12));
+      return R(out(H.navy, 0.16, 0.84 + (l - 0.86) * 0.5));
     }
     default: { // text
-      if (accent && l < 0.4) return R(out(H.magenta, 0.8, 0.36));
-      if (accent) return R(magenta(0.45));
-      if (l < 0.45) return R(out(H.ink, 0.38, 0.12 + l * 0.5));
-      if (l < 0.6) return R(out(H.ink, 0.12, 0.44));
-      return R(out(H.ink, 0.35, 0.1 + (1 - l) * 0.95));
+      if (accent && l < 0.4) return R(out(H.coral, 0.72, 0.42));
+      if (accent) return R(out(H.coral, 0.78, 0.5));
+      if (l < 0.45) return R(out(H.navy, 0.5, 0.12 + l * 0.42));
+      if (l < 0.6) return R(out(H.navy, 0.16, 0.42));
+      return R(out(H.navy, 0.48, 0.12 + (1 - l) * 0.9));
     }
   }
 }
 
-// Night: deep charcoal grounds, raised slate-charcoal panels, soft white text, blush accents.
+// Night "Night Shift": ink-black grounds, raised violet-black panels, soft lilac-white text,
+// lava orange for buttons and accent words, lilac for pale accents and accent borders.
 function mapNight(p, hsl, role) {
   const { l } = hsl;
   const { out, R } = tools(p);
   const accent = isAccent(hsl);
-  const magenta = (L = 0.48) => out(H.magenta, 0.78, L);
-  const pink = (L = 0.78, s = 1) => out(H.pink, s, L);
+  const solid = p.a >= 0.85;
 
   if (role === 'shadow') {
-    if (accent) return R(out(H.magenta, 0.8, 0.52, p.a * 0.45, false));
-    return R(out(H.ink, 0.4, Math.min(l, 0.04), Math.min(1, p.a * 0.95), false));
+    if (accent) return R(out(H.lava, 1, 0.55, p.a * 0.45, false));
+    return R(out(H.ink, 0.3, Math.min(l, 0.03), Math.min(1, p.a * 0.95), false));
   }
 
   // Translucent neutral overlays: dark ones keep working on dark grounds; light veils become
-  // charcoal veils and dark hairlines faint light ones.
+  // ink veils and dark hairlines faint lilac ones.
   if (!accent && p.a < 0.9 && role !== 'text' && role !== 'var') {
-    if ((role === 'bg' || role === 'grad') && l < 0.3 && hsl.c > 0.02) return R(out(H.ink, 0.3, 0.05 + l * 0.3));
-    if ((role === 'bg' || role === 'grad') && l >= 0.5 && p.a >= 0.5) return R(out(H.ink, 0.3, 0.07 + (l - 0.5) * 0.13, p.a, false));
-    if (role === 'border' && l < 0.5) return R(out(H.ink, 0.25, 0.9, p.a * 0.9, false));
+    if ((role === 'bg' || role === 'grad') && l < 0.3 && hsl.c > 0.02) return R(out(H.ink, 0.28, 0.05 + l * 0.3));
+    if ((role === 'bg' || role === 'grad') && l >= 0.5 && p.a >= 0.5) return R(out(H.violet, 0.22, 0.08 + (l - 0.5) * 0.14, p.a, false));
+    if (role === 'border' && l < 0.5) return R(out(H.lilac, 0.6, 0.9, p.a * 0.9, false));
     return R(p.orig);
   }
 
   switch (role) {
     case 'grad': {
       if (!accent) return mapNight(p, hsl, 'bg');
-      if (l > 0.8) return R(out(H.blush, 0.35, 0.17));
-      if (l < 0.4) return R(out(H.ink, 0.35, 0.05 + l * 0.3));
-      const a = p.a >= 0.85 ? p.a : p.a * 0.3;
-      return R(out(H.magenta, 0.78, 0.52, a, false));
+      if (l > 0.8) return R(out(H.violet, 0.32, 0.15));
+      if (l < 0.4) return R(out(H.ink, 0.28, 0.05 + l * 0.3));
+      const a = solid ? p.a : p.a * 0.32;
+      return R(out(H.lava, 1, 0.56, a, false));
     }
     case 'bg': {
-      if (accent && l > 0.8) return R(out(H.blush, 0.35, 0.17));
-      if (accent && l < 0.25) return R(out(H.ink, 0.3, 0.05 + l * 0.3));
-      if (accent && l < 0.42) return { value: out(H.slate, 0.37, 0.24), lime: p.a >= 0.85 };
-      if (accent) return { value: magenta(0.47 + (l - 0.5) * 0.08), lime: p.a >= 0.85 };
-      if (l >= 0.5) return R(out(H.ink, 0.3, 0.07 + (l - 0.5) * 0.13));
-      return R(out(H.ink, 0.45, 0.045 + l * 0.3));
+      if (accent && l > 0.8) return R(out(H.violet, 0.32, 0.15));
+      if (accent && l < 0.25) return R(out(H.ink, 0.28, 0.05 + l * 0.3));
+      if (accent && l < 0.42) return { value: out(H.violet, 0.42, 0.21), lime: solid && 'd' };
+      if (accent) return { value: out(H.lava, 1, 0.56 + (l - 0.5) * 0.06), lime: solid && 'a' };
+      if (l >= 0.5) return R(out(H.violet, 0.22, 0.08 + (l - 0.5) * 0.14));
+      return R(out(H.ink, 0.28, 0.045 + l * 0.3));
     }
     case 'border': {
-      if (accent) return R(pink(0.7, 0.85));
-      if (l >= 0.5) return R(out(H.ink, 0.15, l > 0.97 ? 0.7 : 0.26 + (l - 0.5) * 0.2));
-      return R(out(H.ink, 0.2, 0.16 + l * 0.3));
+      if (accent) return R(out(H.lilac, 1, 0.78));
+      if (l >= 0.5) return R(out(H.violet, 0.16, l > 0.97 ? 0.7 : 0.25 + (l - 0.5) * 0.2));
+      return R(out(H.violet, 0.2, 0.16 + l * 0.3));
     }
     default: { // text
-      if (accent && l > 0.8) return R(pink(0.88));
-      if (accent && l < 0.4) return R(pink(0.74));
-      if (accent) return R(pink(0.78));
-      if (l < 0.45) return R(out(H.ink, 0.2, 0.93 - l * 0.35));
-      if (l < 0.6) return R(out(H.ink, 0.1, 0.7));
-      return R(out(H.ink, 0.2, 0.62 + (l - 0.6) * 0.88));
+      if (accent && l > 0.8) return R(out(H.lilac, 1, 0.86));
+      if (accent && l < 0.4) return R(out(H.lilac, 1, 0.8));
+      if (accent) return R(out(H.lava, 1, 0.6));
+      if (l < 0.45) return R(out(H.lilac, 0.3, 0.94 - l * 0.32));
+      if (l < 0.6) return R(out(H.lilac, 0.12, 0.7));
+      return R(out(H.lilac, 0.22, 0.62 + (l - 0.6) * 0.85));
     }
   }
 }
@@ -269,7 +269,7 @@ function mapValue(value, role, prop) {
     if (/^[a-z]/i.test(m) && !keywordsOk) return m;
     if (s.slice(Math.max(0, off - 4), off) === 'url(') return m;
     const r = mapColor(m, role);
-    if (r.lime) lime = true;
+    if (r.lime) lime = r.lime;
     return r.value;
   });
   return { out, lime };
@@ -278,7 +278,7 @@ function mapValue(value, role, prop) {
 /** State gathered across files: custom properties that hold colours. */
 export function createTheme() {
   const colorVars = new Set();   // --x defined with a colour (role 'var')
-  const limeVars = new Set();    // --x whose background alias is solid lime
+  const limeVars = new Map();    // --x whose background alias is a solid remapped surface -> kind
   const aliases = new Map();     // --x defined as var(--y) (resolved once collection is done)
   const ALIAS_RE = /^\s*var\(\s*(--[\w-]+)\s*\)\s*$/;
   let resolved = false;
@@ -288,7 +288,7 @@ export function createTheme() {
     for (let changed = true; changed;) {
       changed = false;
       for (const [a, t] of aliases) if (!colorVars.has(a) && colorVars.has(t)) {
-        colorVars.add(a); if (limeVars.has(t)) limeVars.add(a); changed = true;
+        colorVars.add(a); if (limeVars.has(t)) limeVars.set(a, limeVars.get(t)); changed = true;
       }
     }
   }
@@ -304,7 +304,7 @@ export function createTheme() {
         colorVars.add(prop);
         COLOR_RE.lastIndex = 0;
         const bg = mapValue(value, 'bg', prop);
-        if (bg.lime) limeVars.add(prop);
+        if (bg.lime) limeVars.set(prop, bg.lime);
       }
       COLOR_RE.lastIndex = 0;
     }
@@ -326,7 +326,7 @@ export function createTheme() {
         const suffix = role === 'bg' ? '-gxbg' : '-gxbd';   // distinct from a page's own --x-bg tokens
         v = v.replace(VAR_RE, (vm, name, fb) => {
           if (!colorVars.has(name)) return vm;
-          if (role === 'bg' && limeVars.has(name) && !/gradient\(/i.test(v)) lime = true;
+          if (role === 'bg' && limeVars.has(name) && !/gradient\(/i.test(v)) lime = limeVars.get(name);
           return `var(${name}${suffix}, var(${name}${fb}))`;
         });
       }
@@ -340,14 +340,15 @@ export function createTheme() {
         return `${lead}${prop}${sep}${t};${prop}-gxbg:${b};${prop}-gxbd:${d}`;
       }
       const r = mapValue(v, role === 'var' ? 'text' : role, prop);
-      if (role === 'bg' && r.lime) lime = true;
+      if (role === 'bg' && r.lime) lime = r.lime;
       if (role === 'text' && /^color$/i.test(prop)) textDecls.push(prop);
       return `${lead}${prop}${sep}${r.out}`;
     });
     if (lime) {
-      // Text sitting on a lime surface must be dark to stay legible.
-      if (textDecls.length) out = out.replace(/(^|[;{\s])color(\s*:\s*)[^;}!]+/i, `$1color$2${INK}`);
-      else if (!/(^|[;\s])color\s*:/i.test(out)) out = out.replace(/;?\s*$/, m => `;color:${INK}` + (m.includes(';') ? '' : ''));
+      // Text sitting on a solid remapped surface takes that surface's ink to stay legible.
+      const ink = INK[lime] || INK.a;
+      if (textDecls.length) out = out.replace(/(^|[;{\s])color(\s*:\s*)[^;}!]+/i, `$1color$2${ink}`);
+      else if (!/(^|[;\s])color\s*:/i.test(out)) out = out.replace(/;?\s*$/, m => `;color:${ink}` + (m.includes(';') ? '' : ''));
     }
     return out;
   }
